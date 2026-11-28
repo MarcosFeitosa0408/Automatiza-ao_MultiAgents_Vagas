@@ -34,6 +34,16 @@ class PaymentStore:
                 )
             """)
 
+            # Additive ledger: existing payment/access records remain untouched.
+            # Historical confirmations have no reliable date and are not backfilled.
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS payment_confirmations (
+                    payment_id TEXT PRIMARY KEY REFERENCES subscription_payments(id)
+                        ON DELETE CASCADE,
+                    confirmed_at DOUBLE PRECISION NOT NULL
+                )
+            """)
+
     def reserve(self, user_id, environment, *, now=None):
         if environment not in ("sandbox", "production"):
             raise ValueError("Ambiente invalido.")
@@ -213,6 +223,10 @@ class PaymentStore:
             if current["state"] == "PAID":
                 return dict(current)
 
+            db.execute(
+                "INSERT INTO payment_confirmations (payment_id, confirmed_at) "
+                "VALUES (?, ?)", (payment_id, timestamp),
+            )
             previous = db.execute("""
                 SELECT MAX(period_end) FROM subscription_payments
                 WHERE user_id=? AND environment=? AND state='PAID'

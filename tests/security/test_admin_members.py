@@ -136,3 +136,29 @@ def test_successful_logins_are_recorded_and_failed_login_is_not(members_case):
     assert all(entry["occurred_at"] > 0 for entry in row["access_history"])
     assert first.json()["access_token"] not in response.text
     assert payload["password"] not in response.text
+
+
+def test_confirmation_date_is_visible_only_in_admin_payment_history(members_case):
+    store, client, admin, member = members_case
+    SubscriptionStore(store)
+    with store.connection() as db:
+        db.execute(
+            "INSERT INTO subscription_payments "
+            "(id,user_id,environment,reference,amount,state,created_at) "
+            "VALUES (?,?,?,?,?,?,?)",
+            ("dated", member["id"], "production", "dated-ref", 1990, "PAID", 1000),
+        )
+        db.execute("INSERT INTO payment_confirmations VALUES (?,?)", ("dated", 2000))
+        db.execute(
+            "INSERT INTO subscription_payments "
+            "(id,user_id,environment,reference,amount,state,created_at) "
+            "VALUES (?,?,?,?,?,?,?)",
+            ("legacy", member["id"], "production", "legacy-ref", 1990, "PAID", 900),
+        )
+    response = client.get("/admin/members", headers=headers(store, admin))
+    payments = next(row for row in response.json()["members"] if row["id"] == member["id"])["payments"]
+    assert {row["id"]: row["confirmed_at"] for row in payments} == {"dated": 2000, "legacy": None}
+    # Reinitializing the store never guesses historical confirmation dates.
+    SubscriptionStore(store)
+    with store.connection() as db:
+        assert db.execute("SELECT COUNT(*) FROM payment_confirmations").fetchone()[0] == 1

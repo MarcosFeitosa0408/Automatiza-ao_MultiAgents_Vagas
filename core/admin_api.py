@@ -58,9 +58,11 @@ def list_members(admin=Depends(require_admin)):
                 (account['id'],),
             ).fetchall()
             payments = db.execute(
-                "SELECT id, amount, state, environment, created_at, "
-                "period_start, period_end FROM subscription_payments "
-                "WHERE user_id=? ORDER BY created_at DESC",
+                "SELECT p.id, p.amount, p.state, p.environment, p.created_at, "
+                "p.period_start, p.period_end, c.confirmed_at "
+                "FROM subscription_payments p LEFT JOIN payment_confirmations c "
+                "ON c.payment_id=p.id WHERE p.user_id=? "
+                "ORDER BY p.created_at DESC",
                 (account['id'],),
             ).fetchall()
 
