@@ -1,4 +1,4 @@
-﻿import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { apiRequest } from "../../api/client";
@@ -84,4 +84,16 @@ it("mostra falha da consulta e permite atualizar novamente", async () => {
   await user.click(screen.getByRole("button", { name: "Atualizar membros" }));
   expect(await screen.findByText("Candidato em teste")).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("filtra membros enquanto mantém os totais financeiros independentes da busca", async () => {
+  const user = userEvent.setup();
+  render(<AdminMembers />);
+  await screen.findByText("Candidato pagante");
+  await user.type(screen.getByRole("searchbox", { name: "Buscar membro por nome ou e-mail" }), "TRIAL@");
+  expect(screen.getByText("Candidato em teste")).toBeTruthy();
+  expect(screen.queryByText("Candidato pagante")).toBeNull();
+  expect(screen.getByText(/1 pagamentos de teste/)).toBeTruthy();
+  await user.clear(screen.getByRole("searchbox", { name: "Buscar membro por nome ou e-mail" }));
+  expect(screen.getByText("Candidato pagante")).toBeTruthy();
 });

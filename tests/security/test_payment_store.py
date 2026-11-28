@@ -270,3 +270,28 @@ def test_future_payment_does_not_bridge_unpaid_gap(payment_case):
             "SELECT COUNT(*) FROM subscription_payments WHERE user_id=?",
             (user["id"],),
         ).fetchone()[0] == 2
+
+
+def test_confirmation_date_is_first_verified_date_not_future_access(payment_case):
+    accounts, subscriptions, payments, _, user = payment_case
+    subscriptions.start_trial(user["id"], now=1000)
+    payment = payments.reserve(user["id"], "sandbox", now=1100)
+    order = order_for(payment)
+    payments.record_order(payment["id"], user["id"], order)
+    confirmed = payments.confirm(payment["id"], user["id"], FakeBank(order), now=1200)
+    payments.confirm(payment["id"], user["id"], FakeBank(order), now=1300)
+    assert confirmed["period_start"] > 1200
+    with accounts.connection() as db:
+        rows = db.execute("SELECT confirmed_at FROM payment_confirmations WHERE payment_id=?", (payment["id"],)).fetchall()
+    assert len(rows) == 1
+    assert rows[0]["confirmed_at"] == 1200
+
+
+def test_pending_payment_has_no_confirmation_ledger_entry(payment_case):
+    accounts, _, payments, _, user = payment_case
+    payment = payments.reserve(user["id"], "sandbox", now=1000)
+    order = order_for(payment, "WAITING")
+    payments.record_order(payment["id"], user["id"], order)
+    payments.confirm(payment["id"], user["id"], FakeBank(order), now=1100)
+    with accounts.connection() as db:
+        assert db.execute("SELECT COUNT(*) FROM payment_confirmations").fetchone()[0] == 0

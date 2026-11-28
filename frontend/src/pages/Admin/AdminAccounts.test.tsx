@@ -61,3 +61,14 @@ describe("Controle administrativo", () => {
     expect(await screen.findByRole("article", { name: `Conta ${member.email}` })).toBeTruthy();
   });
 });
+
+it("busca contas por nome sem perder os registros ao limpar a busca", async () => {
+  await load();
+  const user = userEvent.setup();
+  const search = screen.getByRole("searchbox", { name: "Buscar conta por nome ou e-mail" });
+  await user.type(search, "member");
+  expect(screen.getByRole("article", { name: `Conta ${member.email}` })).toBeTruthy();
+  expect(screen.queryByRole("article", { name: `Conta ${owner.email}` })).toBeNull();
+  await user.clear(search);
+  expect(screen.getByRole("article", { name: `Conta ${owner.email}` })).toBeTruthy();
+});

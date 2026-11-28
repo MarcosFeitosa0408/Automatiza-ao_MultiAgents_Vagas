@@ -1,3 +1,4 @@
+import { matchesPerson } from "./adminReport";
 import AdminMembers from "./AdminMembers";
 import AdminQuestions from "./AdminQuestions";
 import { useEffect, useRef, useState } from "react";
@@ -25,6 +26,8 @@ export default function AdminAccounts() {
   const [success, setSuccess] = useState("");
   const [selection, setSelection] = useState<Selection | null>(null);
   const [email, setEmail] = useState("");
+  const [search, setSearch] = useState("");
+  const visibleAccounts = accounts.filter((account) => matchesPerson(account, search));
   const pending = useRef(false);
 
   useEffect(() => {
@@ -75,11 +78,15 @@ export default function AdminAccounts() {
       <h1 id="admin-title">Administrar acessos</h1>
       <p>Autorize novos cadastros. Bloquear encerra as sessões e preserva os dados; excluir apaga a conta, o perfil e as oportunidades salvas.</p>
       <button className="secondary-button" type="button" disabled={loading || busy} onClick={refresh}>Atualizar lista</button>
+      <div className="form-field"><label htmlFor="account-search">Buscar conta por nome ou e-mail</label>
+      <input id="account-search" type="search" value={search} onChange={(event) => { setSearch(event.target.value); setSelection(null); }} placeholder="Digite o nome da pessoa" /></div>
+      {!loading && !error && <p>{visibleAccounts.length} de {accounts.length} contas</p>}
+      {!loading && search.trim() && visibleAccounts.length === 0 && <p>Nenhuma conta corresponde à busca.</p>}
       {loading && <p role="status">Carregando contas...</p>}
       {error && <p role="alert" className="dashboard-error">{error}</p>}
       {success && <p role="status">{success}</p>}
       {!loading && accounts.length === 0 && !error && <p>Nenhuma conta encontrada.</p>}
-      {!loading && accounts.map((account) => <article className="dashboard-panel" key={account.id} aria-label={`Conta ${account.email}`}>
+      {!loading && visibleAccounts.map((account) => <article className="dashboard-panel" key={account.id} aria-label={`Conta ${account.email}`}>
         <h2>{account.name}</h2><p>{account.email}</p><p>{labels[account.state]}</p>
         {account.role === "admin" ? <p>Administrador — conta protegida.</p> : <>
           <button className="primary-button" type="button" disabled={busy} onClick={() => select(account, account.state === "pending" ? "authorize" : account.state === "active" ? "block" : "reactivate")}>
