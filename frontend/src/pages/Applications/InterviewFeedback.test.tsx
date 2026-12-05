@@ -16,7 +16,7 @@ it("avalia somente ao clicar, mostra orientação e remove nota ao editar", asyn
   const user = userEvent.setup();
   render(<InterviewPanel applicationId="private-job" />);
   await user.click(screen.getByRole("button", { name: "Preparar entrevista" }));
-  const field = await screen.findByRole("textbox");
+  const field = await screen.findByRole("textbox", { name: "1. Apresente-se" });
   await user.type(field, "Minha formação e projeto de estudo.");
   expect(evaluateInterviewAnswer).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Avaliar resposta" }));
@@ -27,6 +27,11 @@ it("avalia somente ao clicar, mostra orientação e remove nota ao editar", asyn
   expect(screen.queryByText("Nota de estrutura: 48/100")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Avaliar resposta" }));
   expect(await screen.findByText("Nota de estrutura: 48/100")).toBeTruthy();
+  await user.click(screen.getByText("Histórico desta pergunta (2)"));
+  expect(screen.getByText("Tentativa 1 · 48/100")).toBeTruthy();
+  expect(screen.getByText("Tentativa 2 · 48/100")).toBeTruthy();
+  expect(screen.getByText("Minha formação e projeto de estudo.", { selector: "li > p" })).toBeTruthy();
+  expect(screen.getByText("Minha formação e projeto de estudo. Aprendi SQL.", { selector: "li > p" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Preparar entrevista" }));
   expect(screen.queryByText("Nota de estrutura: 48/100")).toBeNull();
   expect((field as HTMLTextAreaElement).value).toContain("Aprendi SQL.");
@@ -37,7 +42,7 @@ it("preserva resposta após erro e permite tentar novamente", async () => {
   const user = userEvent.setup();
   render(<InterviewPanel applicationId="private-job" />);
   await user.click(screen.getByRole("button", { name: "Preparar entrevista" }));
-  const field = await screen.findByRole("textbox");
+  const field = await screen.findByRole("textbox", { name: "1. Apresente-se" });
   expect((screen.getByRole("button", { name: "Avaliar resposta" }) as HTMLButtonElement).disabled).toBe(true);
   await user.type(field, "Meu projeto real");
   await user.click(screen.getByRole("button", { name: "Avaliar resposta" }));

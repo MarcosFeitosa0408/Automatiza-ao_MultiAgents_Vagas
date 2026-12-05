@@ -87,7 +87,7 @@ describe("Preparação para entrevista", () => {
     );
 
     expect(
-      (screen.getByRole("textbox") as HTMLTextAreaElement).value,
+      (screen.getByRole("textbox", { name: "1. Como você utiliza SQL em um projeto?" }) as HTMLTextAreaElement).value,
     ).toBe("Usei SQL para consultar e validar dados.");
 
     // A chamada envia apenas o identificador, sem a resposta digitada.
@@ -95,6 +95,37 @@ describe("Preparação para entrevista", () => {
       ["application-test"],
       ["application-test"],
     ]);
+  });
+
+  it("mostra uma pergunta por vez, filtra por etapa e conserva rascunhos e instruções", async () => {
+    const user = userEvent.setup();
+    vi.mocked(generateInterviewPlan).mockResolvedValue({
+      ...plan,
+      questions: [
+        { question_id: "presentation", category: "Apresentação", question: "Conte sobre você", guidance: [] },
+        ...plan.questions,
+      ],
+    });
+    render(<InterviewPanel applicationId="application-test" />);
+    await user.click(screen.getByRole("button", { name: "Preparar entrevista" }));
+    const first = await screen.findByRole("textbox", { name: "1. Conte sobre você" });
+    expect(screen.queryByText(plan.questions[0].question, { exact: false })).toBeNull();
+    await user.type(first, "Tenho experiência em dados.");
+    await user.click(screen.getByRole("button", { name: "Próxima pergunta" }));
+    expect(screen.queryByRole("textbox", { name: "1. Conte sobre você" })).toBeNull();
+    expect(screen.getByRole("textbox", { name: "2. Como você utiliza SQL em um projeto?" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Pergunta anterior" }));
+    expect((screen.getByRole("textbox", { name: "1. Conte sobre você" }) as HTMLTextAreaElement).value).toBe("Tenho experiência em dados.");
+
+    await user.click(screen.getByText("Instruções recebidas da empresa"));
+    const notes = screen.getByLabelText(/Anote as instruções/);
+    await user.type(notes, "Apresentação de cinco minutos.");
+    await user.selectOptions(screen.getByLabelText("Etapa do treino"), "Entrevista técnica");
+    expect(screen.getByRole("textbox", { name: "1. Como você utiliza SQL em um projeto?" })).toBeTruthy();
+    expect((notes as HTMLTextAreaElement).value).toBe("Apresentação de cinco minutos.");
+    expect(generateInterviewPlan).toHaveBeenCalledExactlyOnceWith("application-test");
+    await user.selectOptions(screen.getByLabelText("Etapa do treino"), "Estudo de caso");
+    expect(screen.getByText(/não tem perguntas para a etapa/)).toBeTruthy();
   });
 
   it("mostra a validação e permite tentar novamente", async () => {
