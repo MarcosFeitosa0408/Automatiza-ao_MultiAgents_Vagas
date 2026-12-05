@@ -83,12 +83,15 @@ export default function CoverLetterPanel({ applicationId }: { applicationId: str
         {loading && <RobotStatus working message="Preparando sua carta com os dados do perfil e da vaga…" />}
         {error && <p role="alert">{error}</p>}
         {draft && <>
-          <h3>Carta para {draft.company || "a empresa cadastrada"}</h3>
+          <h3>Carta para {draft.jobTitle || "a vaga cadastrada"}{draft.company && ` · ${draft.company}`}</h3>
           <p className="cover-letter-help">O texto usa as informações do seu perfil e as competências relacionadas à vaga. Revise e ajuste antes de usar. A carta fica nesta tela: copie ou salve em PDF antes de sair.</p>
           {draft.warnings.length > 0 && <ul className="cover-letter-warnings">{draft.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
           {draft.unsupportedRequirements.length > 0 && <p className="cover-letter-help">Requisitos sem correspondência na análise: {draft.unsupportedRequirements.join(" · ")}. Eles não foram acrescentados como qualificações na carta.</p>}
           <label htmlFor={`${panelId}-body`}>Texto da carta — você pode editar</label>
-          <textarea id={`${panelId}-body`} value={body} rows={15} disabled={loading} onChange={(event) => {
+          <p id={`${panelId}-motivation`} className="cover-letter-help">
+            Depois da abertura, acrescente uma frase sobre o que chamou sua atenção na vaga e como isso se relaciona com seu objetivo profissional.
+          </p>
+          <textarea id={`${panelId}-body`} aria-describedby={`${panelId}-motivation`} value={body} rows={15} disabled={loading} onChange={(event) => {
             setBody(event.target.value);
             setReviewed(false);
             setNotice("");
@@ -109,11 +112,17 @@ export default function CoverLetterPanel({ applicationId }: { applicationId: str
             <input type="checkbox" checked={reviewed} disabled={loading} onChange={(event) => setReviewed(event.target.checked)} />
             {" "}Revisei a carta e confirmo que as informações estão corretas.
           </label>
+          <p className="cover-letter-help">
+            <strong>Antes de salvar o PDF</strong><br />
+            Na janela de impressão, escolha <strong>Salvar como PDF</strong>, selecione o papel{" "}
+            <strong>A4</strong> e desmarque <strong>Cabeçalhos e rodapés</strong>.
+            Confira a prévia antes de salvar.
+          </p>
           <div className="cover-letter-actions">
             <button className="secondary-button" type="button" disabled={loading || !reviewed || !body.trim()} onClick={() => void copy()}>Copiar carta</button>
             <button className="primary-button" type="button" disabled={loading || !reviewed || !body.trim()} onClick={savePdf}>Salvar carta em PDF</button>
           </div>
-          <p className="cover-letter-help">Na janela de impressão, escolha “Salvar como PDF”, papel A4 e desative cabeçalhos e rodapés. Confira as páginas antes de salvar. A carta não é enviada à empresa automaticamente.</p>
+          <p className="cover-letter-help">O PDF contém a carta revisada. Você escolhe onde e quando enviá-la.</p>
           {notice && <p role="status">{notice}</p>}
           <div className="cover-letter-actions">
             <button className="secondary-button" type="button" disabled={loading} onClick={() => void generate()}>Gerar nova carta</button>

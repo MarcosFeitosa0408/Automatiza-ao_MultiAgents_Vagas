@@ -8,7 +8,9 @@ it("personaliza cargo, empresa e evidências reais, sem converter vendas em lucr
   const letter = buildCoverLetter(source);
   expect(letter.body).toContain("À equipe de recrutamento da Empresa Exemplo");
   expect(letter.body).toContain("oportunidade de Analista de Dados na Empresa Exemplo");
-  expect(letter.body).toContain("SQL e Power BI");
+  expect(letter.body).toContain("Atuei como Analista na Empresa Anterior, com SQL.");
+  expect(letter.body).toContain("No projeto Dashboard Comercial, trabalhei com Power BI.");
+  expect(letter.body).not.toContain("Empresa Anterior, com Power BI");
   expect(letter.body).toContain(source.experience[0].achievements[0].description);
   expect(letter.body).not.toContain("lucro");
   expect(letter.body).not.toContain("Kubernetes");
@@ -59,7 +61,9 @@ it("trata perfil incompleto e ausência de correspondência sem alegar qualifica
   source.education = [];
   source.links.portfolio_url = "javascript:alert('teste')";
   const letter = buildCoverLetter(source);
-  expect(letter.warnings.length).toBeGreaterThan(2);
+  expect(letter.warnings).toContain("Informe a empresa no cadastro da vaga, se souber o nome, para personalizar a saudação.");
+  expect(letter.warnings.some((warning) => warning.startsWith("Acrescente um exemplo real"))).toBe(true);
+  expect(letter.body).toContain("À equipe de recrutamento,");
   expect(letter.body).not.toContain("SQL");
   expect(letter.body).not.toContain("Empresa Anterior");
   expect(letter.body).not.toContain("NAO_IDENTIFICADO");

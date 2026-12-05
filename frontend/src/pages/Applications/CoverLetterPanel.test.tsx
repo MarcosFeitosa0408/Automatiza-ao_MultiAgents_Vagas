@@ -37,6 +37,9 @@ it("copia e exporta o texto revisado, reiniciando a revisão após edição", as
   await user.click(screen.getByRole("button", { name: "Carta de Apresentação" }));
   const field = await screen.findByLabelText("Texto da carta — você pode editar");
   const pdf = screen.getByRole("button", {name:"Salvar carta em PDF"}) as HTMLButtonElement;
+  const printNotice = screen.getByText("Antes de salvar o PDF");
+  expect(printNotice.compareDocumentPosition(pdf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(field.getAttribute("aria-describedby")).toBe(screen.getByText(/Depois da abertura/).id);
   expect(pdf.disabled).toBe(true);
   await user.click(screen.getByRole("checkbox", {name: /Revisei a carta/}));
   expect(pdf.disabled).toBe(false);
@@ -53,6 +56,7 @@ it("copia e exporta o texto revisado, reiniciando a revisão após edição", as
   expect(doc.querySelector("script")).toBeNull();
   expect(doc.body.textContent).not.toContain("Kubernetes");
   expect(doc.body.textContent).not.toContain("Revisei a carta");
+  expect(doc.body.textContent).not.toContain("Antes de salvar o PDF");
 });
 
 it("informa erro de perfil ou requisitos e permite tentar novamente", async () => {
