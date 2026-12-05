@@ -222,3 +222,24 @@ it("exige revisão da prévia e reinicia a confirmação ao trocar idioma ou ger
   expect((await screen.findByRole("button", {name: /Salvar currículo em PDF/}) as HTMLButtonElement).disabled).toBe(true);
   cleanup();
 });
+
+it("exige nova revisão após mudar a seleção do currículo", async () => {
+  vi.mocked(generateResumePreview).mockResolvedValue(preview);
+  const user = userEvent.setup();
+  const { container } = render(<ResumePanel applicationId="application-test" />);
+  try {
+    await user.click(screen.getByRole("button", { name: "Gerar prévia do currículo" }));
+    await user.click(screen.getByRole("checkbox", { name: /Revisei o conteúdo/ }));
+    await user.click(screen.getByText("Selecionar conteúdo para a vaga"));
+    const skill = await screen.findByRole("checkbox", { name: "Power BI" });
+    await user.click(skill);
+    const resume = container.querySelector("article");
+    expect(resume?.querySelector("section:nth-of-type(2)")?.textContent).toBe("CompetênciasSQL");
+    expect((screen.getByRole("button", { name: /Salvar currículo em PDF/ }) as HTMLButtonElement).disabled).toBe(true);
+
+    await user.click(skill);
+    expect(resume?.querySelector("section:nth-of-type(2)")?.textContent).toBe("CompetênciasSQL · Power BI");
+  } finally {
+    cleanup();
+  }
+});

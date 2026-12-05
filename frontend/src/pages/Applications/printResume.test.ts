@@ -42,3 +42,22 @@ it("informa quando o navegador bloqueia a janela sem apagar a prévia", () => {
   expect(() => printResume(article, "Pessoa")).toThrow("Permita pop-ups");
   expect(article.textContent).toBe("Currículo preservado");
 });
+
+it("pede revisão quando o conteúdo excede o limite e aceita duas páginas", () => {
+  const doc = document.implementation.createHTMLDocument();
+  const print = vi.fn();
+  const close = vi.fn();
+  vi.spyOn(window, "open").mockReturnValue({ document: doc, focus: vi.fn(), print, close } as unknown as Window);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const height = this.tagName === "ARTICLE" ? 1400 : parseFloat(this.style.height) * 96 / 25.4;
+    return new DOMRect(0, 0, 0, height);
+  });
+  const article = document.createElement("article");
+
+  expect(() => printResume(article, "Pessoa")).toThrow("pode passar de uma página");
+  expect(close).toHaveBeenCalledOnce();
+  expect(print).not.toHaveBeenCalled();
+
+  printResume(article, "Pessoa", "pt-BR", 2);
+  expect(print).toHaveBeenCalledOnce();
+});
