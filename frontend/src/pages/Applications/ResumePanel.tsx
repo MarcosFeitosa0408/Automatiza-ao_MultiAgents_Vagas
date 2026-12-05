@@ -361,10 +361,15 @@ export default function ResumePanel({
                 {" "}Revisei o conteúdo e os avisos desta prévia.
               </label>
             </p>
+            <p>
+              <strong>Antes de salvar o PDF</strong><br />
+              Na janela de impressão, escolha <strong>Salvar como PDF</strong>, selecione o papel{" "}
+              <strong>A4</strong> e desmarque <strong>Cabeçalhos e rodapés</strong>.
+              Confira a prévia antes de salvar.
+            </p>
             <button className="primary-button" type="button" onClick={savePdf} disabled={!reviewed || translating || language !== (preview.language ?? "pt-BR")}>
               Salvar currículo em PDF 📄
             </button>
-            <p>Na janela de impressão, escolha “Salvar como PDF”, papel A4 e desative cabeçalhos e rodapés. Confira as páginas antes de salvar.</p>
             <p>O arquivo contém somente o currículo no idioma da prévia, sem os avisos da análise. Ele não é enviado à empresa automaticamente.</p>
             {pdfError && <p role="alert">{pdfError}</p>}
           </div>
