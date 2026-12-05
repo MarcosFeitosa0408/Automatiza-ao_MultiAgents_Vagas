@@ -41,12 +41,44 @@ export default function ResumePanel({
   const submitting = useRef(false);
   const documentRef = useRef<HTMLElement | null>(null);
   const [reviewed, setReviewed] = useState(false);
+  const [showSelection, setShowSelection] = useState(false);
+  const [omitted, setOmitted] = useState<string[]>([]);
+  const [pageLimit, setPageLimit] = useState<1 | 2>(1);
   const [pdfError, setPdfError] = useState<string | null>(null);
 
   const [original, setOriginal] = useState<ResumePreview | null>(null);
   const [language, setLanguage] = useState<ResumeLanguage>("pt-BR");
   const [translating, setTranslating] = useState(false);
   const labels = headings[preview?.language ?? "pt-BR"];
+
+  const optionalEntries: { id: string; label: string; parent?: string }[] = preview ? [
+    { id: "summary", label: labels.summary },
+    ...preview.skills.map((skill, index) => ({ id: `skill-${index}`, label: skill })),
+    ...preview.experience.flatMap((entry, index) => [
+      { id: `experience-${index}`, label: `${entry.role} — ${entry.company}` },
+      ...entry.responsibilities.map((label, position) => ({
+        id: `responsibility-${index}-${position}`, label, parent: `experience-${index}`,
+      })),
+      ...entry.achievements.map(({ description }, position) => ({
+        id: `achievement-${index}-${position}`, label: description, parent: `experience-${index}`,
+      })),
+    ]),
+    ...preview.projects.map((entry, index) => ({ id: `project-${index}`, label: entry.name })),
+    ...preview.education.map((entry, index) => ({
+      id: `education-${index}`, label: `${entry.degree} — ${entry.institution}`,
+    })),
+  ] : [];
+
+  function toggleEntry(id: string) {
+    setOmitted((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+    setReviewed(false);
+    setPdfError(null);
+  }
+
+  function resetSelection() {
+    setOmitted([]);
+    setPageLimit(1);
+  }
 
   async function translate() {
     if (submitting.current || language === "pt-BR") return;
@@ -57,6 +89,7 @@ export default function ResumePanel({
     setPdfError(null);
     try {
       setPreview(await translateResumePreview(applicationId, language));
+      resetSelection();
     } catch (cause) {
       setError(getErrorMessage(cause));
     } finally {
@@ -69,7 +102,7 @@ export default function ResumePanel({
     if (!preview || !documentRef.current || !reviewed || translating) return;
     setPdfError(null);
     try {
-      printResume(documentRef.current, preview.name, preview.language ?? "pt-BR");
+      printResume(documentRef.current, preview.name, preview.language ?? "pt-BR", pageLimit);
     } catch (cause) {
       setPdfError(cause instanceof Error ? cause.message : "Não foi possível salvar o PDF.");
     }
@@ -87,6 +120,7 @@ export default function ResumePanel({
 
     try {
       const generated = await generateResumePreview(applicationId);
+      resetSelection();
       setPreview(generated);
       setOriginal(generated);
       setLanguage("pt-BR");
@@ -123,7 +157,11 @@ export default function ResumePanel({
               setLanguage(selected);
               setReviewed(false);
               setError(null);
-              if (selected === "pt-BR" && original) setPreview(original);
+              if (selected === "pt-BR" && original) {
+                resetSelection();
+                setPreview(original);
+              }
+              setPdfError(null);
             }}>
               <option value="pt-BR">Português do Brasil</option>
               <option value="en-US">Inglês</option>
@@ -166,6 +204,26 @@ export default function ResumePanel({
           </div>
 
 
+          <details onToggle={(event) => setShowSelection(event.currentTarget.open)}>
+            <summary>Selecionar conteúdo para a vaga</summary>
+            <p>Se o currículo passar do limite de páginas, mantenha os itens mais relevantes para a vaga. A seleção vale apenas para esta prévia.</p>
+            {showSelection && <ul>
+              {optionalEntries.map((entry) => (
+                <li key={entry.id}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!omitted.includes(entry.id)}
+                      disabled={translating || Boolean(entry.parent && omitted.includes(entry.parent))}
+                      onChange={() => toggleEntry(entry.id)}
+                    />
+                    {" "}{entry.label}
+                  </label>
+                </li>
+              ))}
+            </ul>}
+          </details>
+
           <details open>
             <summary>Ver currículo para {preview.job_title}</summary>
 
@@ -189,23 +247,23 @@ export default function ResumePanel({
                 )}
               </header>
 
-              <section>
+              {!omitted.includes("summary") && <section>
                 <h3>{labels.summary}</h3>
                 <p>{preview.professional_summary}</p>
-              </section>
+              </section>}
 
-              {preview.skills.length > 0 && (
+              {preview.skills.some((_, index) => !omitted.includes(`skill-${index}`)) && (
                 <section>
                   <h3>{labels.skills}</h3>
-                  <p>{preview.skills.join(" · ")}</p>
+                  <p>{preview.skills.filter((_, index) => !omitted.includes(`skill-${index}`)).join(" · ")}</p>
                 </section>
               )}
 
-              {preview.experience.length > 0 && (
+              {preview.experience.some((_, index) => !omitted.includes(`experience-${index}`)) && (
                 <section>
                   <h3>{labels.experience}</h3>
 
-                  {preview.experience.map((experience, index) => (
+                  {preview.experience.map((experience, index) => !omitted.includes(`experience-${index}`) && (
                     <div key={index}>
                       <p>
                         <strong>{experience.role}</strong>
@@ -221,11 +279,11 @@ export default function ResumePanel({
                       </p>
 
                       <ul>
-                        {experience.responsibilities.map((text, position) => (
+                        {experience.responsibilities.map((text, position) => !omitted.includes(`responsibility-${index}-${position}`) && (
                           <li key={position}>{text}</li>
                         ))}
 
-                        {experience.achievements.map((achievement, position) => (
+                        {experience.achievements.map((achievement, position) => !omitted.includes(`achievement-${index}-${position}`) && (
                           <li key={`achievement-${position}`}>
                             {achievement.description}
                           </li>
@@ -236,11 +294,11 @@ export default function ResumePanel({
                 </section>
               )}
 
-              {preview.projects.length > 0 && (
+              {preview.projects.some((_, index) => !omitted.includes(`project-${index}`)) && (
                 <section>
                   <h3>{labels.projects}</h3>
 
-                  {preview.projects.map((project, index) => (
+                  {preview.projects.map((project, index) => !omitted.includes(`project-${index}`) && (
                     <div key={index}>
                       <p><strong>{project.name}</strong></p>
                       <p>{project.description}</p>
@@ -250,11 +308,11 @@ export default function ResumePanel({
                 </section>
               )}
 
-              {preview.education.length > 0 && (
+              {preview.education.some((_, index) => !omitted.includes(`education-${index}`)) && (
                 <section>
                   <h3>{labels.education}</h3>
 
-                  {preview.education.map((education, index) => (
+                  {preview.education.map((education, index) => !omitted.includes(`education-${index}`) && (
                     <div key={index}>
                       <p><strong>{education.degree}</strong></p>
                       <p>{education.institution} · {education.status}</p>
@@ -284,6 +342,19 @@ export default function ResumePanel({
 
 
           <div className="resume-export">
+            <p>
+              <label>
+                Limite de páginas{" "}
+                <select value={pageLimit} disabled={translating} onChange={(event) => {
+                  setPageLimit(event.target.value === "2" ? 2 : 1);
+                  setReviewed(false);
+                  setPdfError(null);
+                }}>
+                  <option value={1}>Uma página A4</option>
+                  <option value={2}>Até duas páginas A4</option>
+                </select>
+              </label>
+            </p>
             <p>
               <label>
                 <input type="checkbox" checked={reviewed} disabled={translating} onChange={(event) => setReviewed(event.target.checked)} />
